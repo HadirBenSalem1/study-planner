@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <title>Study Planner</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+  <!-- MODAL MODIFICATION -->
+  <div id="editModal" class="modal-overlay hidden">
+    <div class="modal">
+      <button class="modal-close" onclick="fermerModal()">✕</button>
+      <h2 class="modal-title">✏️ Modifier la matière</h2>
+      <div class="modal-form">
+        <label>Matière</label>
+        <input type="text" id="editSubject">
+        <label>Heures requises</label>
+        <input type="number" id="editRequired" min="1">
+        <label>Heures étudiées</label>
+        <input type="number" id="editStudied" min="0">
+        <label>Date d'examen</label>
+        <input type="date" id="editDate">
+        <label>Priorité</label>
+        <select id="editPriority">
+          <option value="Low">Basse</option>
+          <option value="Medium">Moyenne</option>
+          <option value="High">Haute</option>
+        </select>
+        <button class="btn-save" onclick="sauvegarderModification()">💾 Sauvegarder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATIONS TOAST -->
+  <div id="toastContainer"></div>
+
+  <div class="app">
+
+    <!-- BARRE LATÉRALE -->
+    <aside class="sidebar">
+      <div class="logo">
+        <span class="logo-icon">📚</span>
+        <span class="logo-text">StudyPro</span>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-tab="planner" onclick="switchTab('planner', this)">
+          <span>📋</span> Planificateur
+        </button>
+        <button class="nav-item" data-tab="timer" onclick="switchTab('timer', this)">
+          <span>⏱️</span> Pomodoro
+        </button>
+        <button class="nav-item" data-tab="stats" onclick="switchTab('stats', this)">
+          <span>📊</span> Statistiques
+        </button>
+      </nav>
+      <div class="sidebar-bottom">
+        <button class="theme-toggle" onclick="toggleTheme()" title="Changer le thème">
+          <span id="themeIcon">🌙</span>
+        </button>
+        <button class="btn-export" onclick="exportCSV()">⬇️ Export</button>
+      </div>
+    </aside>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="main">
+
+      <!-- ONGLET : PLANIFICATEUR -->
+      <section id="tab-planner" class="tab-content active">
+
+        <div class="page-header">
+          <div>
+            <h1>Planificateur d'études</h1>
+            <p class="page-sub" id="dateDisplay"></p>
+          </div>
+          <div class="header-stats">
+            <div class="hstat" id="hstat1">—</div>
+            <div class="hstat" id="hstat2">—</div>
+            <div class="hstat" id="hstat3">—</div>
+          </div>
+        </div>
+
+        <!-- CITATION DEPUIS API (fetch + async/await) -->
+        <div class="quote-banner">
+          <div class="quote-content">
+            <p id="citationTexte">Chargement de la citation...</p>
+            <p id="citationAuteur" style="font-size:0.8rem;opacity:0.85;margin:4px 0 0;font-weight:600;"></p>
+          </div>
+          <button class="quote-btn" onclick="nouvelleCitation()" title="Nouvelle citation">🔄</button>
+        </div>
+
+        <!-- MÉTÉO DEPUIS API (fetch + async/await) -->
+        <div class="weather-strip">
+          <span id="meteoInfo">Chargement météo...</span>
+        </div>
+
+        <!-- FORMULAIRE D'AJOUT -->
+        <div class="card form-card">
+          <h2 class="card-title">➕ Ajouter une matière</h2>
+          <form id="studyForm" class="form-grid">
+            <div class="form-field">
+              <label>Matière</label>
+              <input type="text" id="subject" placeholder="ex: Mathématiques" required>
+            </div>
+            <div class="form-field">
+              <label>Heures requises</label>
+              <input type="number" id="hoursRequired" placeholder="ex: 20" min="1" required>
+            </div>
+            <div class="form-field">
+              <label>Heures étudiées</label>
+              <input type="number" id="hoursStudied" placeholder="ex: 5" min="0" required>
+            </div>
+            <div class="form-field">
+              <label>Date d'examen</label>
+              <input type="date" id="examDate" required>
+            </div>
+            <div class="form-field">
+              <label>Priorité</label>
+              <select id="priority">
+                <option value="Low">🟢 Basse</option>
+                <option value="Medium">🟡 Moyenne</option>
+                <option value="High">🔴 Haute</option>
+              </select>
+            </div>
+            <div class="form-field form-submit">
+              <button type="submit" class="btn-primary">✚ Ajouter</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- FILTRES -->
+        <div class="filters-bar">
+          <div class="filter-group">
+            <span>Filtrer :</span>
+            <button class="filter-btn active" onclick="filtrer('all', this)">Tous</button>
+            <button class="filter-btn" onclick="filtrer('High', this)">🔴 Haute</button>
+            <button class="filter-btn" onclick="filtrer('Medium', this)">🟡 Moyenne</button>
+            <button class="filter-btn" onclick="filtrer('Low', this)">🟢 Basse</button>
+            <button class="filter-btn urgent-btn" onclick="filtrer('urgent', this)">⚠️ Urgent</button>
+          </div>
+          <div class="sort-group">
+            <span>Trier par :</span>
+            <select id="sortSelect" onchange="trier()">
+              <option value="date">Date d'examen</option>
+              <option value="progress">Progression</option>
+              <option value="priorite">Priorité</option>
+              <option value="nom">Nom</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- RECHERCHE -->
+        <div class="search-bar">
+          <input type="text" id="searchInput" placeholder="🔍 Rechercher une matière...">
+        </div>
+
+        <!-- LISTE DES MATIÈRES -->
+        <ul id="subjectList" class="subject-list"></ul>
+
+      </section>
+
+      <!-- ONGLET : POMODORO -->
+      <section id="tab-timer" class="tab-content">
+        <div class="page-header">
+          <div>
+            <h1>⏱️ Timer Pomodoro</h1>
+            <p class="page-sub">25 min travail · 5 min pause</p>
+          </div>
+        </div>
+        <div class="card pomodoro-card">
+          <div class="pom-ring">
+            <svg class="pom-svg" viewBox="0 0 200 200">
+              <circle class="pom-track" cx="100" cy="100" r="88"/>
+              <circle class="pom-progress" id="pomCircle" cx="100" cy="100" r="88"
+                stroke-dasharray="553" stroke-dashoffset="0"/>
+            </svg>
+            <div class="pom-time" id="pomDisplay">25:00</div>
+          </div>
+          <div class="pom-subject-sel">
+            <label>Matière en cours :</label>
+            <select id="pomSubject">
+              <option value="">— Choisir —</option>
+            </select>
+          </div>
+          <div class="pom-controls">
+            <button class="pom-btn" id="pomStartBtn" onclick="togglePomodoro()">▶ Démarrer</button>
+            <button class="pom-btn pom-reset" onclick="resetPomodoro()">↺ Reset</button>
+          </div>
+          <div class="pom-count">
+            Sessions complétées : <strong id="pomCount">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- ONGLET : STATISTIQUES -->
+      <section id="tab-stats" class="tab-content">
+        <div class="page-header">
+          <div>
+            <h1>📊 Statistiques</h1>
+            <p class="page-sub">Vue globale de vos progrès</p>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="card stat-box" id="statTotal"></div>
+          <div class="card stat-box" id="statDone"></div>
+          <div class="card stat-box" id="statLeft"></div>
+          <div class="card stat-box" id="statUrgent"></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Progression par matière</h3>
+          <canvas id="progressChart"></canvas>
+        </div>
+        <div class="card chart-card">
+          <h3>Répartition des priorités</h3>
+          <canvas id="priorityChart"></canvas>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
